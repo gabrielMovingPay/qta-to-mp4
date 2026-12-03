@@ -53,7 +53,7 @@ app.use((req, res, next) => {
   res.setTimeout(0);
   next();
 });
-app.use(express.static(path.join(ROOT, "public")));
+app.use(express.static(path.join(ROOT, "docs")));
 
 app.get("/api/health", (req, res) => {
   res.json({ ok: true, engine: "ffmpeg", output: "mp3" });

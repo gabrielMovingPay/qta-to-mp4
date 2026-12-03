@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY convert.js server.js ./
-COPY public ./public
+COPY docs ./docs
 ENV PORT=3780
 EXPOSE 3780
 CMD ["node", "server.js"]
