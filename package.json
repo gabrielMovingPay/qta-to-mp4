@@ -1,7 +1,7 @@
 {
   "name": "qta-to-mp4",
   "version": "1.0.0",
-  "description": "Conversor web de QTA (iPhone Voice Memos) para MP4, otimizado para arquivos grandes (~1 GB)",
+  "description": "Conversor web de QTA (iPhone Voice Memos) para MP3, otimizado para arquivos grandes (~1-2 GB)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

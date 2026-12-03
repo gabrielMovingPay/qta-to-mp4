@@ -83,7 +83,7 @@ function parseProgressLine(line, durationSec) {
   return { percent, done: false };
 }
 
-function convertQtaToMp4({ input, output, onProgress }) {
+function convertQtaToMp3({ input, output, onProgress }) {
   return new Promise(async (resolve, reject) => {
     try {
       if (!fs.existsSync(input)) {
@@ -96,42 +96,29 @@ function convertQtaToMp4({ input, output, onProgress }) {
 
       notify(1, "Lendo faixas do QTA...");
       const info = pickStreams(await probeFile(input));
-      if (!info.audio && !info.video) {
-        throw new Error("Nenhuma faixa de áudio ou vídeo decodificável foi encontrada.");
+      if (!info.audio) {
+        throw new Error("Nenhuma faixa de áudio decodificável foi encontrada.");
       }
 
-      const args = ["-y", "-hide_banner", "-i", input];
-      if (info.video) {
-        const videoCopy = ["h264", "hevc", "mpeg4", "av1"].includes(info.video.codec_name);
-        args.push("-map", `0:${info.video.index}`);
-        if (videoCopy) {
-          args.push("-c:v", "copy");
-          if (info.video.codec_name === "hevc") args.push("-tag:v", "hvc1");
-        } else {
-          args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "23");
-        }
-      } else {
-        args.push("-vn");
-      }
+      const args = [
+        "-y",
+        "-hide_banner",
+        "-i",
+        input,
+        "-vn",
+        "-map",
+        `0:${info.audio.index}`,
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "192k",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+        output,
+      ];
 
-      if (info.audio) {
-        const audioCopy = info.audio.codec_name === "aac";
-        args.push("-map", `0:${info.audio.index}`);
-        if (audioCopy) {
-          args.push("-c:a", "copy");
-        } else {
-          args.push("-c:a", "aac", "-b:a", "192k");
-        }
-      }
-
-      args.push("-movflags", "+faststart", "-progress", "pipe:1", "-nostats", output);
-
-      notify(
-        3,
-        info.audio && info.audio.codec_name === "aac"
-          ? "Copiando faixa AAC para MP4 (sem recodificar)..."
-          : "Convertendo para MP4..."
-      );
+      notify(3, "Recodificando faixa AAC para MP3 192 kbps...");
 
       const child = spawn("ffmpeg", args, { windowsHide: true });
       let stderr = "";
@@ -165,7 +152,7 @@ function convertQtaToMp4({ input, output, onProgress }) {
           return;
         }
         if (!fs.existsSync(output) || fs.statSync(output).size === 0) {
-          reject(new Error("A conversão terminou sem gerar o MP4."));
+          reject(new Error("A conversão terminou sem gerar o MP3."));
           return;
         }
         notify(100, "Conversão concluída.");
@@ -185,16 +172,16 @@ async function main() {
   const input = process.argv[2];
   const outputArg = process.argv[3];
   if (!input) {
-    console.error("Uso: node convert.js arquivo.qta [saida.mp4]");
+    console.error("Uso: node convert.js arquivo.qta [saida.mp3]");
     process.exit(1);
   }
   const resolvedInput = path.resolve(input);
   const output = path.resolve(
-    outputArg || path.join(path.dirname(resolvedInput), `${path.parse(resolvedInput).name}.mp4`)
+    outputArg || path.join(path.dirname(resolvedInput), `${path.parse(resolvedInput).name}.mp3`)
   );
 
   try {
-    const result = await convertQtaToMp4({
+    const result = await convertQtaToMp3({
       input: resolvedInput,
       output,
       onProgress: (percent, message) => {
@@ -202,7 +189,7 @@ async function main() {
       },
     });
     process.stdout.write("\n");
-    console.log(`MP4 gerado: ${result.output}`);
+    console.log(`MP3 gerado: ${result.output}`);
   } catch (error) {
     process.stdout.write("\n");
     console.error(error.message);
@@ -214,4 +201,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { convertQtaToMp4, probeFile, pickStreams };
+module.exports = { convertQtaToMp3, probeFile, pickStreams };

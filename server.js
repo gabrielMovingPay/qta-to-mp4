@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const multer = require("multer");
-const { convertQtaToMp4 } = require("./convert");
+const { convertQtaToMp3 } = require("./convert");
 
 const PORT = Number(process.env.PORT) || 3780;
 const ROOT = __dirname;
@@ -24,7 +24,7 @@ function newId() {
 
 function safeDownloadName(originalName) {
   const base = path.parse(originalName || "audio").name.replace(/[^\w\- .()[\]]+/g, "_").trim() || "audio";
-  return `${base}.mp4`;
+  return `${base}.mp3`;
 }
 
 function sendEvent(res, event, data) {
@@ -55,6 +55,10 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(ROOT, "public")));
 
+app.get("/api/health", (req, res) => {
+  res.json({ ok: true, engine: "ffmpeg", output: "mp3" });
+});
+
 app.post("/api/upload", (req, res) => {
   upload.single("file")(req, res, (error) => {
     if (error) {
@@ -75,7 +79,7 @@ app.post("/api/upload", (req, res) => {
       originalName: req.file.originalname,
       downloadName: safeDownloadName(req.file.originalname),
       input: req.file.path,
-      output: path.join(OUTPUTS, `${id}.mp4`),
+      output: path.join(OUTPUTS, `${id}.mp3`),
       status: "uploaded",
       progress: 0,
       message: "Arquivo recebido.",
@@ -143,7 +147,7 @@ app.get("/api/convert/:id", async (req, res) => {
   sendEvent(res, "progress", { percent: 1, message: "Iniciando conversao..." });
 
   try {
-    await convertQtaToMp4({
+    await convertQtaToMp3({
       input: job.input,
       output: job.output,
       onProgress(percent, message) {
@@ -170,7 +174,7 @@ app.get("/api/convert/:id", async (req, res) => {
 app.get("/api/download/:id", (req, res) => {
   const job = jobs.get(req.params.id);
   if (!job || job.status !== "done" || !fs.existsSync(job.output)) {
-    res.status(404).json({ error: "MP4 ainda nao esta pronto." });
+    res.status(404).json({ error: "MP3 ainda nao esta pronto." });
     return;
   }
   res.download(job.output, job.downloadName, (error) => {
@@ -189,7 +193,7 @@ app.use((error, req, res, next) => {
 });
 
 const server = app.listen(PORT, () => {
-  console.log(`Conversor QTA -> MP4 em http://localhost:${PORT}`);
+  console.log(`Conversor QTA -> MP3 em http://localhost:${PORT}`);
 });
 server.timeout = 0;
 server.headersTimeout = 0;

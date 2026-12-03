@@ -2,6 +2,7 @@ node_modules/
 uploads/
 outputs/
 *.qta
+*.mp3
 *.mp4
 .DS_Store
 Thumbs.db

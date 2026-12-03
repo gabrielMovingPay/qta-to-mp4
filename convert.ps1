@@ -16,10 +16,10 @@ if (-not (Test-Path -LiteralPath $Arquivo)) {
 
 $arquivoAbsoluto = (Resolve-Path -LiteralPath $Arquivo).Path
 if (-not $Saida) {
-  $Saida = [System.IO.Path]::ChangeExtension($arquivoAbsoluto, ".mp4")
+  $Saida = [System.IO.Path]::ChangeExtension($arquivoAbsoluto, ".mp3")
 }
 
-Write-Host "Convertendo QTA -> MP4"
+Write-Host "Convertendo QTA -> MP3"
 Write-Host "Entrada: $arquivoAbsoluto"
 Write-Host "Saida:   $Saida"
 
@@ -40,16 +40,14 @@ $ffmpegArgs = @(
   "-i", $arquivoAbsoluto,
   "-vn",
   "-map", "0:$($audio.index)",
-  "-c:a", $(if ($audio.codec_name -eq "aac") { "copy" } else { "aac" })
+  "-c:a", "libmp3lame",
+  "-b:a", "192k",
+  $Saida
 )
-if ($audio.codec_name -ne "aac") {
-  $ffmpegArgs += @("-b:a", "192k")
-}
-$ffmpegArgs += @("-movflags", "+faststart", $Saida)
 
 & ffmpeg @ffmpegArgs
 if ($LASTEXITCODE -ne 0) {
   throw "Falha na conversao (ffmpeg $LASTEXITCODE)."
 }
 
-Write-Host "MP4 gerado: $Saida"
+Write-Host "MP3 gerado: $Saida"
