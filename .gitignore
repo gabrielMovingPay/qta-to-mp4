@@ -1,0 +1,7 @@
+node_modules/
+uploads/
+outputs/
+*.qta
+*.mp4
+.DS_Store
+Thumbs.db

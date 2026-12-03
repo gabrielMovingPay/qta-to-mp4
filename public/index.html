@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conversor QTA → MP4</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #12181f;
+      --line: #243040;
+      --text: #e8eef4;
+      --muted: #8ea0b3;
+      --accent: #3dd68c;
+      --accent-dim: #1f6b4a;
+      --danger: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #163227 0%, transparent 50%),
+        var(--bg);
+      color: var(--text);
+    }
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 48px 20px 72px;
+    }
+    h1 {
+      font-size: 1.7rem;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      margin: 0 0 8px;
+    }
+    .lead {
+      color: var(--muted);
+      margin: 0 0 28px;
+      line-height: 1.5;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .drop {
+      border: 1.5px dashed #35506a;
+      border-radius: 12px;
+      padding: 36px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop.over {
+      border-color: var(--accent);
+      background: rgba(61, 214, 140, 0.06);
+    }
+    .drop strong { display: block; font-size: 1.05rem; margin-bottom: 6px; }
+    .drop span { color: var(--muted); font-size: 0.92rem; }
+    input[type="file"] { display: none; }
+    .file {
+      display: none;
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #0d141b;
+      border: 1px solid var(--line);
+      font-size: 0.95rem;
+    }
+    .file b { font-weight: 600; }
+    .file small { color: var(--muted); }
+    button {
+      margin-top: 16px;
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 1rem;
+      font-weight: 650;
+      color: #062315;
+      background: var(--accent);
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .bar-wrap {
+      display: none;
+      margin-top: 18px;
+    }
+    .bar {
+      height: 8px;
+      background: #0d141b;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+      transition: width .2s;
+    }
+    .status {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .status.error { color: var(--danger); }
+    .download {
+      display: none;
+      margin-top: 14px;
+      text-align: center;
+    }
+    .download a {
+      color: var(--accent);
+      font-weight: 650;
+      text-decoration: none;
+    }
+    footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Conversor QTA → MP4</h1>
+    <p class="lead">
+      Envie o arquivo do gravador de voz do iPhone. A faixa AAC é copiada para MP4,
+      sem recodificar — adequado para arquivos grandes (~1 GB).
+    </p>
+    <section class="card">
+      <label class="drop" id="drop">
+        <strong>Solte o .qta aqui</strong>
+        <span>ou clique para escolher. Limite: 3 GB.</span>
+        <input id="file" type="file" accept=".qta,.mov,.m4a,audio/*,video/quicktime" />
+      </label>
+      <div class="file" id="info"></div>
+      <button id="go" type="button" disabled>Converter para MP4</button>
+      <div class="bar-wrap" id="progressWrap">
+        <div class="bar"><i id="bar"></i></div>
+        <div class="status" id="status">Aguardando arquivo...</div>
+      </div>
+      <div class="download" id="download"></div>
+    </section>
+    <footer>
+      O QTA traz uma faixa espacial APAC (que o ffmpeg não decodifica) e um fallback AAC estéreo.
+      Este conversor usa só o AAC, gera um MP4 compatível e não envia o arquivo para a nuvem.
+    </footer>
+  </main>
+  <script>
+    const drop = document.getElementById("drop");
+    const input = document.getElementById("file");
+    const info = document.getElementById("info");
+    const go = document.getElementById("go");
+    const progressWrap = document.getElementById("progressWrap");
+    const bar = document.getElementById("bar");
+    const status = document.getElementById("status");
+    const download = document.getElementById("download");
+    let selected = null;
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      const units = ["KB", "MB", "GB"];
+      let value = bytes / 1024;
+      let i = 0;
+      while (value >= 1024 && i < units.length - 1) {
+        value /= 1024;
+        i += 1;
+      }
+      return value.toFixed(value >= 10 ? 1 : 2) + " " + units[i];
+    }
+
+    function setFile(file) {
+      selected = file;
+      download.style.display = "none";
+      download.innerHTML = "";
+      if (!file) {
+        info.style.display = "none";
+        go.disabled = true;
+        return;
+      }
+      info.style.display = "block";
+      info.innerHTML = "<b>" + file.name + "</b><br><small>" + formatBytes(file.size) + "</small>";
+      go.disabled = false;
+      status.className = "status";
+      status.textContent = "Pronto para converter.";
+    }
+
+    function setProgress(percent, message, isError) {
+      progressWrap.style.display = "block";
+      bar.style.width = Math.max(0, Math.min(100, percent)) + "%";
+      status.className = "status" + (isError ? " error" : "");
+      status.textContent = message;
+    }
+
+    drop.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      drop.classList.add("over");
+    });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", (event) => {
+      event.preventDefault();
+      drop.classList.remove("over");
+      const file = event.dataTransfer.files[0];
+      if (file) setFile(file);
+    });
+    input.addEventListener("change", () => {
+      if (input.files[0]) setFile(input.files[0]);
+    });
+
+    go.addEventListener("click", () => {
+      if (!selected) return;
+      go.disabled = true;
+      download.style.display = "none";
+      setProgress(0, "Enviando arquivo...");
+
+      const body = new FormData();
+      body.append("file", selected);
+
+      const xhr = new XMLHttpRequest();
+      xhr.timeout = 0;
+      xhr.open("POST", "/api/upload");
+      xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable) return;
+        const percent = (event.loaded / event.total) * 40;
+        setProgress(percent, "Enviando " + formatBytes(event.loaded) + " de " + formatBytes(event.total) + "...");
+      };
+      xhr.onerror = () => {
+        go.disabled = false;
+        setProgress(0, "Falha no envio. Tente de novo.", true);
+      };
+      xhr.onload = () => {
+        let payload = {};
+        try { payload = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status >= 400) {
+          go.disabled = false;
+          setProgress(0, payload.error || "Erro no envio.", true);
+          return;
+        }
+        setProgress(42, "Arquivo recebido. Convertendo...");
+        const source = new EventSource("/api/convert/" + payload.id);
+        source.addEventListener("progress", (event) => {
+          const data = JSON.parse(event.data);
+          setProgress(42 + (data.percent * 0.58), data.message || "Convertendo...");
+        });
+        source.addEventListener("done", (event) => {
+          const data = JSON.parse(event.data);
+          source.close();
+          setProgress(100, "Conversão concluída.");
+          download.style.display = "block";
+          download.innerHTML = '<a href="' + data.downloadUrl + '" download="' + data.name + '">Baixar ' + data.name + "</a>";
+          go.disabled = false;
+        });
+        source.addEventListener("fail", (event) => {
+          const data = JSON.parse(event.data);
+          source.close();
+          go.disabled = false;
+          setProgress(0, data.error || "Falha na conversão.", true);
+        });
+        source.onerror = () => {
+          source.close();
+          if (download.style.display === "block") return;
+          go.disabled = false;
+          setProgress(0, "A conexão com o conversor caiu.", true);
+        };
+      };
+      xhr.send(body);
+    });
+  </script>
+</body>
+</html>
